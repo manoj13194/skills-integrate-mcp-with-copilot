@@ -3,6 +3,72 @@ document.addEventListener("DOMContentLoaded", () => {
   const activitySelect = document.getElementById("activity");
   const signupForm = document.getElementById("signup-form");
   const messageDiv = document.getElementById("message");
+  const loginButton = document.getElementById("login-button");
+  const loginLabel = document.getElementById("login-label");
+  const loginModal = document.getElementById("login-modal");
+  const closeLogin = document.getElementById("close-login");
+  const loginForm = document.getElementById("login-form");
+  const loginError = document.getElementById("login-error");
+  let loggedInUsername = null;
+  let loggedInPassword = null;
+
+  function getAuthHeaders() {
+    if (!loggedInUsername) return {};
+    const credentials = btoa(`${loggedInUsername}:${loggedInPassword}`);
+    return { Authorization: `Basic ${credentials}` };
+  }
+
+  function setAdminControls() {
+    const deleteButtons = document.querySelectorAll(".delete-btn");
+    deleteButtons.forEach((button) => {
+      button.classList.toggle("hidden", !loggedInUsername);
+    });
+    signupForm.classList.toggle("hidden", !loggedInUsername);
+  }
+
+  loginButton.addEventListener("click", () => {
+    if (loggedInUsername) {
+      loggedInUsername = null;
+      loggedInPassword = null;
+      loginLabel.textContent = "Login";
+      setAdminControls();
+      return;
+    }
+    loginModal.classList.remove("hidden");
+  });
+
+  closeLogin.addEventListener("click", () => loginModal.classList.add("hidden"));
+
+  loginForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const username = document.getElementById("username").value;
+    const password = document.getElementById("password").value;
+
+    try {
+      const response = await fetch("/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username, password }),
+      });
+      const result = await response.json();
+
+      if (response.ok) {
+        loggedInUsername = username;
+        loggedInPassword = password;
+        loginLabel.textContent = username;
+        loginModal.classList.add("hidden");
+        loginError.classList.add("hidden");
+        loginForm.reset();
+        setAdminControls();
+      } else {
+        loginError.textContent = result.detail || "Login failed";
+        loginError.classList.remove("hidden");
+      }
+    } catch (error) {
+      loginError.textContent = "Could not connect to the server";
+      loginError.classList.remove("hidden");
+    }
+  });
 
   // Function to fetch activities from API
   async function fetchActivities() {
@@ -60,6 +126,7 @@ document.addEventListener("DOMContentLoaded", () => {
       document.querySelectorAll(".delete-btn").forEach((button) => {
         button.addEventListener("click", handleUnregister);
       });
+      setAdminControls();
     } catch (error) {
       activitiesList.innerHTML =
         "<p>Failed to load activities. Please try again later.</p>";
@@ -80,6 +147,7 @@ document.addEventListener("DOMContentLoaded", () => {
         )}/unregister?email=${encodeURIComponent(email)}`,
         {
           method: "DELETE",
+          headers: getAuthHeaders(),
         }
       );
 
@@ -124,6 +192,7 @@ document.addEventListener("DOMContentLoaded", () => {
         )}/signup?email=${encodeURIComponent(email)}`,
         {
           method: "POST",
+          headers: getAuthHeaders(),
         }
       );
 
